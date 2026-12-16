@@ -11,38 +11,34 @@ $tempZip = "$env:TEMP\MyApp.zip"
 try {
     Write-Host "Downloading MyApp..." -ForegroundColor Cyan
 
-    # Download
-    Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip
+    # Download using curl
+    curl.exe -fL "$downloadUrl" -o "$tempZip"
 
-    Write-Host "Download completed!"
-
-    # Check file size
-    if ((Get-Item $tempZip).Length -lt 22) {
-        throw "Downloaded file is too small to be a valid ZIP."
+    if ($LASTEXITCODE -ne 0) {
+        throw "Download failed!"
     }
 
-    # Validate ZIP signature
-    $stream = [System.IO.File]::OpenRead($tempZip)
-    try {
-        $bytes = New-Object byte[] 4
-        $null = $stream.Read($bytes, 0, 4)
-    }
-    finally {
-        $stream.Dispose()
-    }
+    Write-Host "Download completed!" -ForegroundColor Green
 
-    if ($bytes[0] -ne 80 -or $bytes[1] -ne 75) {
-        throw "Downloaded file is not a ZIP archive. Check your GitHub URL."
-    }
+    # Validate ZIP
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-    # Create folder
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
+    $zip.Dispose()
+
+    Write-Host "ZIP file is valid!" -ForegroundColor Green
+
+    # Create extraction folder
     New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
 
-    # Extract ZIP
+    # Extract
     Expand-Archive -LiteralPath $tempZip -DestinationPath $tempFolder -Force -ErrorAction Stop
 
-    Write-Host "Extraction completed successfully!" -ForegroundColor Green
+    Write-Host "Extraction completed!" -ForegroundColor Green
     Write-Host "Location: $tempFolder"
+
+    # Delete ZIP
+    Remove-Item $tempZip -Force
 }
 catch {
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
