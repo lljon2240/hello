@@ -1,5 +1,6 @@
-# ZIP download URL (GitHub or any direct download URL)
-$downloadUrl = "https://github.com/lljon2240/hello/blob/main/MyApp.zip"
+
+# GitHub direct download URL
+$downloadUrl = "https://raw.githubusercontent.com/lljon2240/hello/main/MyApp.zip"
 
 # Windows TEMP location
 $tempFolder = "$env:TEMP\MyApp"
@@ -7,20 +8,30 @@ $tempZip = "$env:TEMP\MyApp.zip"
 
 Write-Host "Downloading MyApp..." -ForegroundColor Cyan
 
-# Create destination folder
-New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
+try {
+    # Create destination folder
+    New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
 
-# Download ZIP
-Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip
+    # Download ZIP
+    Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip -ErrorAction Stop
 
-Write-Host "Download completed!" -ForegroundColor Green
+    # Validate ZIP
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-# Extract ZIP
-Expand-Archive -Path $tempZip -DestinationPath $tempFolder -Force
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
+    $zip.Dispose()
 
-Write-Host "Extraction completed!" -ForegroundColor Green
+    Write-Host "Download successful!" -ForegroundColor Green
 
-Write-Host "Location: $tempFolder"
+    # Extract ZIP
+    Expand-Archive -Path $tempZip -DestinationPath $tempFolder -Force
 
-# Optional: Delete downloaded ZIP
-Remove-Item $tempZip -Force
+    Write-Host "Extraction completed!" -ForegroundColor Green
+    Write-Host "Location: $tempFolder"
+
+    # Delete ZIP
+    Remove-Item $tempZip -Force
+}
+catch {
+    Write-Host "Installation failed: $($_.Exception.Message)" -ForegroundColor Red
+}
