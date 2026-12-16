@@ -1,37 +1,49 @@
 
-# GitHub direct download URL
+$ErrorActionPreference = "Stop"
+
+# GitHub ZIP URL
 $downloadUrl = "https://raw.githubusercontent.com/lljon2240/hello/main/MyApp.zip"
 
-# Windows TEMP location
+# TEMP paths
 $tempFolder = "$env:TEMP\MyApp"
 $tempZip = "$env:TEMP\MyApp.zip"
 
-Write-Host "Downloading MyApp..." -ForegroundColor Cyan
-
 try {
-    # Create destination folder
+    Write-Host "Downloading MyApp..." -ForegroundColor Cyan
+
+    # Download
+    Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip
+
+    Write-Host "Download completed!"
+
+    # Check file size
+    if ((Get-Item $tempZip).Length -lt 22) {
+        throw "Downloaded file is too small to be a valid ZIP."
+    }
+
+    # Validate ZIP signature
+    $stream = [System.IO.File]::OpenRead($tempZip)
+    try {
+        $bytes = New-Object byte[] 4
+        $null = $stream.Read($bytes, 0, 4)
+    }
+    finally {
+        $stream.Dispose()
+    }
+
+    if ($bytes[0] -ne 80 -or $bytes[1] -ne 75) {
+        throw "Downloaded file is not a ZIP archive. Check your GitHub URL."
+    }
+
+    # Create folder
     New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
 
-    # Download ZIP
-    Invoke-WebRequest -Uri $downloadUrl -OutFile $tempZip -ErrorAction Stop
-
-    # Validate ZIP
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-
-    $zip = [System.IO.Compression.ZipFile]::OpenRead($tempZip)
-    $zip.Dispose()
-
-    Write-Host "Download successful!" -ForegroundColor Green
-
     # Extract ZIP
-    Expand-Archive -Path $tempZip -DestinationPath $tempFolder -Force
+    Expand-Archive -LiteralPath $tempZip -DestinationPath $tempFolder -Force -ErrorAction Stop
 
-    Write-Host "Extraction completed!" -ForegroundColor Green
+    Write-Host "Extraction completed successfully!" -ForegroundColor Green
     Write-Host "Location: $tempFolder"
-
-    # Delete ZIP
-    Remove-Item $tempZip -Force
 }
 catch {
-    Write-Host "Installation failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
 }
